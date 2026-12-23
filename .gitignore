@@ -1,0 +1,15 @@
+.gradle/
+.kotlin/
+.vscode/
+build/
+cache/
+dist/
+tools/launch4j/launch4j-3.50-workdir-linux64/
+.idea/
+*.log
+
+# Web artifacts (keep website private, not pushed to GitHub)
+web_site/
+web/.next/
+web/node_modules/
+web/.env.local
