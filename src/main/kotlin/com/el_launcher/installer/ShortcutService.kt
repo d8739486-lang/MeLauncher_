@@ -5,6 +5,67 @@ import java.io.File
 object ShortcutService {
     private val isWindows = System.getProperty("os.name").lowercase().contains("windows")
 
+    private fun resolveLinuxDesktopDir(): File? {
+        val home = File(System.getProperty("user.home"))
+        try {
+            val proc = ProcessBuilder("xdg-user-dir", "DESKTOP")
+                .redirectErrorStream(true)
+                .start()
+            val out = proc.inputStream.bufferedReader().use { it.readText().trim() }
+            if (proc.waitFor() == 0 && out.isNotBlank() && out != home.absolutePath) {
+                val dir = File(out)
+                if (dir.exists() && dir.isDirectory) return dir
+            }
+        } catch (_: Exception) {}
+
+        return listOf(
+            File(home, "Desktop"),
+            File(home, "Рабочий стол")
+        ).firstOrNull { it.exists() && it.isDirectory }
+    }
+
+    private fun installLinuxIcon(appDir: File): String {
+        val srcIcon = File(appDir, "icon.png")
+        if (!srcIcon.exists()) return "minecraft"
+        return try {
+            val home = File(System.getProperty("user.home"))
+            val hicolorDir = File(home, ".local/share/icons/hicolor/256x256/apps")
+            hicolorDir.mkdirs()
+            val dstIcon = File(hicolorDir, "melauncher.png")
+            srcIcon.copyTo(dstIcon, overwrite = true)
+            dstIcon.absolutePath
+        } catch (_: Exception) {
+            srcIcon.absolutePath
+        }
+    }
+
+    private fun refreshLinuxDesktopCaches(desktopShortcut: File?) {
+        val home = File(System.getProperty("user.home"))
+        if (desktopShortcut != null && desktopShortcut.exists()) {
+            try {
+                ProcessBuilder("gio", "set", desktopShortcut.absolutePath, "metadata::trusted", "true")
+                    .redirectErrorStream(true)
+                    .start()
+                    .waitFor()
+            } catch (_: Exception) {}
+        }
+        try {
+            val appsDir = File(home, ".local/share/applications")
+            if (appsDir.exists()) {
+                ProcessBuilder("update-desktop-database", appsDir.absolutePath)
+                    .redirectErrorStream(true)
+                    .start()
+                    .waitFor()
+            }
+        } catch (_: Exception) {}
+        try {
+            ProcessBuilder("kbuildsycoca6")
+                .redirectErrorStream(true)
+                .start()
+                .waitFor()
+        } catch (_: Exception) {}
+    }
+
     fun createDesktopShortcut(appDir: File, executableName: String, appName: String = "MeLauncher") {
         if (isWindows) {
             val desktopDir = File(System.getProperty("user.home"), "Desktop")
@@ -13,13 +74,12 @@ object ShortcutService {
             val iconFile = File(appDir, "icon.ico")
             createWindowsShortcut(shortcutFile, targetExe, appDir, iconFile)
         } else {
-            val desktopDir = File(System.getProperty("user.home"), "Desktop")
-            if (desktopDir.exists()) {
-                val shortcutFile = File(desktopDir, "$appName.desktop")
-                val targetExec = File(appDir, executableName)
-                val iconFile = File(appDir, "icon.png")
-                createLinuxShortcut(shortcutFile, targetExec, iconFile, appName)
-            }
+            val desktopDir = resolveLinuxDesktopDir() ?: return
+            val shortcutFile = File(desktopDir, "$appName.desktop")
+            val targetExec = File(appDir, executableName)
+            val iconPath = installLinuxIcon(appDir)
+            createLinuxShortcut(shortcutFile, targetExec, appDir, iconPath, appName)
+            refreshLinuxDesktopCaches(shortcutFile)
         }
     }
 
@@ -32,11 +92,19 @@ object ShortcutService {
             val startMenuPrograms = File(appData, "Microsoft/Windows/Start Menu/Programs")
             File(startMenuPrograms, "$appName.lnk").delete()
         } else {
-            val desktopDir = File(System.getProperty("user.home"), "Desktop")
-            File(desktopDir, "$appName.desktop").delete()
+            val home = File(System.getProperty("user.home"))
+            listOfNotNull(
+                resolveLinuxDesktopDir(),
+                File(home, "Desktop"),
+                File(home, "Рабочий стол")
+            ).distinct().forEach { dir ->
+                File(dir, "$appName.desktop").delete()
+            }
 
-            val appsDir = File(System.getProperty("user.home"), ".local/share/applications")
+            val appsDir = File(home, ".local/share/applications")
             File(appsDir, "$appName.desktop").delete()
+            File(appsDir, "melauncher.desktop").delete()
+            refreshLinuxDesktopCaches(null)
         }
     }
 
@@ -52,10 +120,11 @@ object ShortcutService {
         } else {
             val appsDir = File(System.getProperty("user.home"), ".local/share/applications")
             if (!appsDir.exists()) appsDir.mkdirs()
-            val shortcutFile = File(appsDir, "$appName.desktop")
+            val shortcutFile = File(appsDir, "melauncher.desktop")
             val targetExec = File(appDir, executableName)
-            val iconFile = File(appDir, "icon.png")
-            createLinuxShortcut(shortcutFile, targetExec, iconFile, appName)
+            val iconPath = installLinuxIcon(appDir)
+            createLinuxShortcut(shortcutFile, targetExec, appDir, iconPath, appName)
+            refreshLinuxDesktopCaches(null)
         }
     }
 
@@ -92,7 +161,13 @@ object ShortcutService {
         }
     }
 
-    private fun createLinuxShortcut(shortcutFile: File, targetExec: File, iconFile: File, appName: String) {
+    private fun createLinuxShortcut(
+        shortcutFile: File,
+        targetExec: File,
+        workingDir: File,
+        iconPath: String,
+        appName: String
+    ) {
         try {
             val desktopEntry = """
                 [Desktop Entry]
@@ -100,10 +175,12 @@ object ShortcutService {
                 Name=$appName
                 Comment=Minecraft Launcher
                 Exec="${targetExec.absolutePath}"
-                Icon=${if (iconFile.exists()) iconFile.absolutePath else "minecraft"}
+                Path=${workingDir.absolutePath}
+                Icon=$iconPath
                 Terminal=false
                 Categories=Game;
-            """.trimIndent()
+                StartupWMClass=melauncher
+            """.trimIndent() + "\n"
             shortcutFile.writeText(desktopEntry)
             shortcutFile.setExecutable(true, false)
         } catch (_: Exception) {}
