@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.el_launcher.util.AppInfo
+import com.el_launcher.util.ManifestSecurity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -26,7 +27,8 @@ data class UpdateManifest(
     val libsUrl: String = "",
     val libsSha256: String = "",
     val libsWindowsUrl: String = "",
-    val libsWindowsSha256: String = ""
+    val libsWindowsSha256: String = "",
+    val signature: String = ""
 )
 
 data class UpdateCheckResult(
@@ -161,6 +163,22 @@ object SelfUpdateService {
                 return@withContext res
             }
             val manifest = json.decodeFromString<UpdateManifest>(body)
+            val validSig = ManifestSecurity.verifySignature(
+                version = manifest.version,
+                downloadUrl = manifest.downloadUrl,
+                coreSha256 = manifest.coreSha256,
+                libsSha256 = manifest.libsSha256,
+                libsWindowsSha256 = manifest.libsWindowsSha256,
+                changelog = manifest.changelog,
+                signatureBase64 = manifest.signature
+            )
+            if (!validSig) {
+                val res = UpdateCheckResult(false, AppInfo.VERSION, AppInfo.DEFAULT_JAR_DOWNLOAD_URL, "", "Неверная подпись манифеста")
+                withContext(Dispatchers.Main) {
+                    if (!silent) lastCheckStatus = "Ошибка проверки подписи обновления"
+                }
+                return@withContext res
+            }
             val newer = isNewerVersion(manifest.version, AppInfo.VERSION)
             val res = UpdateCheckResult(
                 hasUpdate = newer,
