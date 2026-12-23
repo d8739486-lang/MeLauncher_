@@ -434,20 +434,36 @@ fun SettingsDialog(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
+                                        val isWin = System.getProperty("os.name").lowercase().contains("win")
+                                        val javaPlaceholder = if (isWin) "Путь к java.exe" else "Путь к java"
+                                        val javaInitialDir = if (isWin) {
+                                            listOf(
+                                                File(System.getProperty("java.home") ?: "", "bin"),
+                                                File("C:\\Program Files\\Java"),
+                                                File("C:\\Program Files\\Eclipse Adoptium"),
+                                                File(System.getProperty("user.home") ?: "")
+                                            ).firstOrNull { it.exists() }
+                                        } else {
+                                            File("/usr/bin").takeIf { it.exists() }
+                                        }
+
                                         PixelTextField(
                                             value = customJavaPath,
                                             onValueChange = {
                                                 customJavaPath = it
                                                 if (it.isNotBlank()) autoJava = false
                                             },
-                                            placeholder = "/usr/bin/java",
+                                            placeholder = javaPlaceholder,
                                             modifier = Modifier.weight(1f)
                                         )
 
                                         PixelButton(
                                             text = "Обзор...",
                                             onClick = {
-                                                val file = PlatformUtils.chooseFile("Выберите файл java", File("/usr/bin"))
+                                                val file = PlatformUtils.chooseFile(
+                                                    if (isWin) "Выберите файл java.exe" else "Выберите файл java",
+                                                    javaInitialDir
+                                                )
                                                 if (file != null) {
                                                     customJavaPath = file.absolutePath
                                                     autoJava = false

@@ -216,7 +216,7 @@ fun HomeScreen(
                 ) { target ->
                     when (target) {
                         "ERROR" -> {
-                            // Error Card in Bare Bones style (Lunar Client style)
+                            // Error Card
                             PixelPanel(
                                 modifier = Modifier
                                     .width(640.dp)

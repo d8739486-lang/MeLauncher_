@@ -55,8 +55,7 @@ object DesktopIconSyncService {
         val desktopFiles = listOf(
             File(home, "Рабочий стол/MeLauncher.desktop"),
             File(home, "Desktop/MeLauncher.desktop"),
-            File(home, ".local/share/applications/melauncher.desktop"),
-            File(home, ".local/share/applications/el-launcher.desktop")
+            File(home, ".local/share/applications/melauncher.desktop")
         )
 
         var anyChanged = false

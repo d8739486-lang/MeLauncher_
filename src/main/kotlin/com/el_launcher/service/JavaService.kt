@@ -88,22 +88,52 @@ object JavaService {
             )
         )
 
-        // 2. Scan system Java installations (/usr/lib/jvm and /usr/bin/java)
+        // 2. Scan system Java installations
         val seenPaths = mutableSetOf<String>()
+        val isWin = System.getProperty("os.name").lowercase().contains("win")
 
-        val jvmDir = File("/usr/lib/jvm")
-        if (jvmDir.exists() && jvmDir.isDirectory) {
-            jvmDir.listFiles()?.forEach { dir ->
-                val binJava = File(dir, "bin/java")
-                if (binJava.exists() && binJava.canExecute()) {
-                    val canonical = try { binJava.canonicalPath } catch (_: Exception) { binJava.absolutePath }
+        if (isWin) {
+            val winRoots = listOf(
+                File("C:\\Program Files\\Java"),
+                File("C:\\Program Files\\Eclipse Adoptium"),
+                File("C:\\Program Files\\Microsoft")
+            )
+            for (root in winRoots) {
+                if (root.exists() && root.isDirectory) {
+                    root.listFiles()?.forEach { dir ->
+                        val binJava = File(dir, "bin\\javaw.exe").takeIf { it.exists() }
+                            ?: File(dir, "bin\\java.exe").takeIf { it.exists() }
+                        if (binJava != null) {
+                            val canonical = try { binJava.canonicalPath } catch (_: Exception) { binJava.absolutePath }
+                            if (seenPaths.add(canonical)) {
+                                val sysVer = detectJavaMajorVersion(binJava.absolutePath)
+                                list.add(
+                                    JavaInstallation(
+                                        majorVersion = sysVer,
+                                        name = "Java $sysVer (${dir.name})",
+                                        path = binJava.absolutePath,
+                                        isInstalled = true,
+                                        isSystem = true
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            val currentHome = System.getProperty("java.home")
+            if (!currentHome.isNullOrBlank()) {
+                val curJava = File(currentHome, "bin\\javaw.exe").takeIf { it.exists() }
+                    ?: File(currentHome, "bin\\java.exe").takeIf { it.exists() }
+                if (curJava != null) {
+                    val canonical = try { curJava.canonicalPath } catch (_: Exception) { curJava.absolutePath }
                     if (seenPaths.add(canonical)) {
-                        val sysVer = detectJavaMajorVersion(binJava.absolutePath)
+                        val sysVer = detectJavaMajorVersion(curJava.absolutePath)
                         list.add(
                             JavaInstallation(
                                 majorVersion = sysVer,
-                                name = "Java $sysVer (${dir.name})",
-                                path = binJava.absolutePath,
+                                name = "Системная Java $sysVer",
+                                path = curJava.absolutePath,
                                 isInstalled = true,
                                 isSystem = true
                             )
@@ -111,22 +141,44 @@ object JavaService {
                     }
                 }
             }
-        }
+        } else {
+            val jvmDir = File("/usr/lib/jvm")
+            if (jvmDir.exists() && jvmDir.isDirectory) {
+                jvmDir.listFiles()?.forEach { dir ->
+                    val binJava = File(dir, "bin/java")
+                    if (binJava.exists() && binJava.canExecute()) {
+                        val canonical = try { binJava.canonicalPath } catch (_: Exception) { binJava.absolutePath }
+                        if (seenPaths.add(canonical)) {
+                            val sysVer = detectJavaMajorVersion(binJava.absolutePath)
+                            list.add(
+                                JavaInstallation(
+                                    majorVersion = sysVer,
+                                    name = "Java $sysVer (${dir.name})",
+                                    path = binJava.absolutePath,
+                                    isInstalled = true,
+                                    isSystem = true
+                                )
+                            )
+                        }
+                    }
+                }
+            }
 
-        val sysJava = File("/usr/bin/java")
-        if (sysJava.exists() && sysJava.canExecute()) {
-            val canonical = try { sysJava.canonicalPath } catch (_: Exception) { sysJava.absolutePath }
-            if (seenPaths.add(canonical)) {
-                val sysVer = detectJavaMajorVersion(sysJava.absolutePath)
-                list.add(
-                    JavaInstallation(
-                        majorVersion = sysVer,
-                        name = "Системная Java $sysVer (/usr/bin/java)",
-                        path = sysJava.absolutePath,
-                        isInstalled = true,
-                        isSystem = true
+            val sysJava = File("/usr/bin/java")
+            if (sysJava.exists() && sysJava.canExecute()) {
+                val canonical = try { sysJava.canonicalPath } catch (_: Exception) { sysJava.absolutePath }
+                if (seenPaths.add(canonical)) {
+                    val sysVer = detectJavaMajorVersion(sysJava.absolutePath)
+                    list.add(
+                        JavaInstallation(
+                            majorVersion = sysVer,
+                            name = "Системная Java $sysVer (/usr/bin/java)",
+                            path = sysJava.absolutePath,
+                            isInstalled = true,
+                            isSystem = true
+                        )
                     )
-                )
+                }
             }
         }
 

@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.el_launcher.ui.theme.MinecraftFontFamily
 
 enum class PixelButtonStyle {
-    AMBER,      // Milida's iconic golden-orange
+    AMBER,
     GREEN,      // Minecraft emerald green
     BLUE,       // Royal blue
     GRAY,       // Classic stone gray
