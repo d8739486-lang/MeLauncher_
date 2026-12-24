@@ -1500,6 +1500,25 @@ fun SettingsDialog(
 
                                     Spacer(Modifier.height(10.dp))
                                     Text(
+                                        text = "Сайт: https://melauncher.vercel.app",
+                                        color = com.el_launcher.ui.theme.themed(Color(0xFF88E042)),
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.clickable {
+                                            PlatformUtils.openFileOrUrl("https://melauncher.vercel.app")
+                                        }
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = "Зеркало (российский сервер): https://melauncher.duckdns.org",
+                                        color = com.el_launcher.ui.theme.themed(Color(0xFF88E042)),
+                                        fontSize = 12.sp,
+                                        modifier = Modifier.clickable {
+                                            PlatformUtils.openFileOrUrl("https://melauncher.duckdns.org")
+                                        }
+                                    )
+
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
                                         text = "Для пользователей из РФ возможны ошибки при проверке и скачивании обновлений — при ошибке рекомендуется использовать VPN.",
                                         color = Color(0xFFFFAA00),
                                         fontSize = 12.sp
