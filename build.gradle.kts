@@ -5,7 +5,7 @@ plugins {
     kotlin("plugin.serialization") version "2.1.0"
 }
 
-group = "com.el_launcher"
+group = "com.melauncher"
 version = "1.0.0"
 
 repositories {
@@ -33,7 +33,7 @@ dependencies {
 
 compose.desktop {
     application {
-        mainClass = "com.el_launcher.MainKt"
+        mainClass = "com.melauncher.MainKt"
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Deb, org.jetbrains.compose.desktop.application.dsl.TargetFormat.AppImage)
             packageName = "MeLauncher"
@@ -44,7 +44,7 @@ compose.desktop {
 
 tasks.register<JavaExec>("runInstaller") {
     group = "application"
-    mainClass.set("com.el_launcher.installer.InstallerMainKt")
+    mainClass.set("com.melauncher.installer.InstallerMainKt")
     classpath = sourceSets["main"].runtimeClasspath
 }
 
@@ -52,7 +52,7 @@ tasks.register<Jar>("launcherJar") {
     group = "build"
     archiveBaseName.set("MeLauncher")
     manifest {
-        attributes["Main-Class"] = "com.el_launcher.MainKt"
+        attributes["Main-Class"] = "com.melauncher.MainKt"
     }
     from(sourceSets["main"].output)
     dependsOn(configurations.runtimeClasspath, "processResources")
@@ -67,7 +67,7 @@ tasks.register<Jar>("coreJar") {
     group = "build"
     archiveFileName.set("MeLauncher-core.jar")
     manifest {
-        attributes["Main-Class"] = "com.el_launcher.MainKt"
+        attributes["Main-Class"] = "com.melauncher.MainKt"
         attributes["Class-Path"] = "lib/MeLauncher-libs.jar"
     }
     from(sourceSets["main"].output)
